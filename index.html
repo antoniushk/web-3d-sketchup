@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Visualisasi 3D SketchUp</title>
-  <meta name="description" content="Visualisasi hasil model 3D SketchUp dalam bentuk web interaktif.">
+  <title>Candi Pawon | Visualisasi 3D SketchUp</title>
+  <meta name="description" content="Visualisasi 3D interaktif Candi Pawon hasil pemodelan SketchUp.">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="vendor/model-viewer.min.js"></script>
@@ -13,7 +13,7 @@
 
   <header class="nav">
     <div class="wrap nav-inner">
-      <a class="brand" href="#model">Nama Objek</a>
+      <a class="brand" href="#model">Candi Pawon</a>
       <nav class="nav-links" aria-label="Navigasi utama">
         <a href="#model">Model 3D</a>
         <a href="#tentang">Tentang</a>
@@ -27,15 +27,14 @@
       <div class="viewer-card">
         <model-viewer
           id="viewer"
-          src="model/contoh.glb"
-          alt="Model 3D hasil visualisasi SketchUp"
+          alt="Model 3D Candi Pawon hasil visualisasi SketchUp"
           camera-controls
           auto-rotate
           touch-action="pan-y"
           shadow-intensity="0.8"
           shadow-softness="1"
           exposure="1.05"
-          camera-orbit="30deg 70deg 105%"
+          camera-orbit="30deg 70deg auto"
           interaction-prompt="auto">
         </model-viewer>
         <div id="status" class="status" role="status">Memuat model…</div>
@@ -43,15 +42,17 @@
       </div>
 
       <div class="controls">
+        <button id="q-detail" class="btn btn-primary" type="button" aria-pressed="false">Detail tinggi</button>
+        <button id="q-ringan" class="btn btn-primary" type="button" aria-pressed="false">Ringan</button>
         <button id="btn-rotate" class="btn btn-primary" type="button" aria-pressed="true">Putar otomatis</button>
         <button id="btn-reset" class="btn btn-ghost" type="button">Reset tampilan</button>
       </div>
-      <p class="hint">Geser untuk memutar, scroll atau cubit untuk zoom.</p>
+      <p class="hint">Geser untuk memutar, scroll atau cubit untuk zoom. Detail tinggi (± 94 MB) cocok untuk laptop dengan WiFi bagus, Ringan (± 39 MB) lebih enak di HP.</p>
     </section>
 
     <section id="tentang" class="wrap section-text">
-      <h1>Judul Objek</h1>
-      <p>Tulis satu paragraf singkat tentang objek yang dimodelkan, tujuan visualisasinya, dan hal yang perlu diperhatikan saat melihat model.</p>
+      <h1>Candi Pawon</h1>
+      <p>Candi Pawon adalah candi Buddha di Magelang, Jawa Tengah, yang berdiri di antara Candi Mendut dan Candi Borobudur. Halaman ini menampilkan hasil pemodelan 3D candi tersebut dari SketchUp. Putar, zoom, dan telusuri bagian relief serta bentuk bangunannya dari berbagai sisi.</p>
     </section>
 
     <section id="detail" class="wrap section-info">
@@ -82,13 +83,57 @@
     var errorEl = document.getElementById('error');
     var btnRotate = document.getElementById('btn-rotate');
     var btnReset = document.getElementById('btn-reset');
+    var btnDetail = document.getElementById('q-detail');
+    var btnRingan = document.getElementById('q-ringan');
     var startOrbit = viewer.getAttribute('camera-orbit');
+    var MODELS = { detail: 'model/candi-detail.glb', ringan: 'model/candi-ringan.glb' };
+    var current = null;
 
+    function pickDefault() {
+      var small = window.matchMedia('(max-width: 820px)').matches ||
+                  window.matchMedia('(pointer: coarse)').matches ||
+                  (navigator.deviceMemory && navigator.deviceMemory <= 4);
+      return small ? 'ringan' : 'detail';
+    }
+
+    function setQuality(q) {
+      if (q === current) { return; }
+      current = q;
+      btnDetail.setAttribute('aria-pressed', String(q === 'detail'));
+      btnRingan.setAttribute('aria-pressed', String(q === 'ringan'));
+      errorEl.hidden = true;
+      statusEl.hidden = false;
+      statusEl.textContent = 'Memuat model…';
+      viewer.src = MODELS[q];
+    }
+
+    // Dekoder meshopt (file lokal) harus diatur sebelum model pertama dimuat.
+    customElements.whenDefined('model-viewer').then(function () {
+      var El = customElements.get('model-viewer');
+      El.meshoptDecoderLocation = new URL('vendor/meshopt_decoder.js', location.href).href;
+      var saved = null;
+      try { saved = localStorage.getItem('kualitas'); } catch (e) {}
+      setQuality(MODELS[saved] ? saved : pickDefault());
+    });
+
+    viewer.addEventListener('progress', function (ev) {
+      var p = ev.detail && ev.detail.totalProgress;
+      if (typeof p === 'number' && p < 1) {
+        statusEl.textContent = 'Memuat model… ' + Math.round(p * 100) + '%';
+      }
+    });
     viewer.addEventListener('load', function () { statusEl.hidden = true; });
     viewer.addEventListener('error', function () {
       statusEl.hidden = true;
       errorEl.hidden = false;
     });
+
+    function choose(q) {
+      try { localStorage.setItem('kualitas', q); } catch (e) {}
+      setQuality(q);
+    }
+    btnDetail.addEventListener('click', function () { choose('detail'); });
+    btnRingan.addEventListener('click', function () { choose('ringan'); });
 
     btnRotate.addEventListener('click', function () {
       var on = btnRotate.getAttribute('aria-pressed') !== 'true';
